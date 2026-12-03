@@ -1,3 +1,4 @@
+from fileinput import filename
 import os
 import subprocess
 
@@ -64,14 +65,15 @@ def ask_for_users():
 
 
 # reading and writing
-def load_conversation(filename, folder=UEMR_FOLDER):
+def load_conversation(filename):
     """Return (decrypted_history, shift_used). A new conversation gives ("", None)."""
-    path = os.path.join(folder, filename)
-    if not os.path.exists(path):
+    if not File.file_exsists(filename):
         return "", None
-
-    with open(path, "r", encoding="utf-8") as file:
-        content = file.read()
+    content = File.read_file(filename)
+    if not content.strip():
+        return "", None
+    shift, history = Cipher.crack(content, load_words())
+    return history, shift
 
     header, _, body = content.partition("\n")  # split at the FIRST newline
     try:
@@ -95,11 +97,9 @@ def new_cipher(old_shift):
     return cipher
 
 
-def save_conversation(filename, history, cipher, folder=UEMR_FOLDER):
-    """Write the shift on line 1 and the encrypted conversation after it."""
-    path = os.path.join(folder, filename)
-    with open(path, "w", encoding="utf-8") as file:
-        file.write(f"{cipher.get_shift()}\n{cipher.encrypt(history)}")
+def save_conversation(filename, history, cipher):
+    """Write encrypted conversation. Do not store the shift."""
+    File.write_file(filename, cipher.encrypt(history))
 
 
 # main
