@@ -10,6 +10,12 @@ UEMR_FOLDER = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "USAO-Enigma-Messenger-Repo")
 )
 
+WORDS_FILE = os.path.join(os.path.dirname(__file__), "words.txt")
+
+def load_words():
+    with open(WORDS_FILE, encoding="utf-8") as f:
+        words = {line.strip().lower() for line in f if line.strip()}
+    return {w for w in words if len(w) > 1 or w in ("a", "i")}
 
 # git helpers
 def run_git(*args, folder=UEMR_FOLDER):
