@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
@@ -17,7 +18,7 @@ import File
 import Git
 import main
 from cipher import Cipher
-
+  
 
 def point_uemr_at(testcase, folder):
     """Make File.py and Git.py use `folder` instead of the real UEMR clone."""
@@ -26,6 +27,35 @@ def point_uemr_at(testcase, folder):
         patcher.start()
         testcase.addCleanup(patcher.stop)
 
+WORDS = {"hello", "how", "are", "you", "i", "am", "fine", "thanks"}
+HISTORY = "Alice: hello how are you \nBob: i am fine thanks\n"
+
+class TestSaveAndLoad(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for patcher in (
+            mock.patch.object(File, "UEMR_repo", tmp.name),
+            mock.patch.object(main, "load_words", return_value=WORDS),
+
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_shift_is_not_stored_in_the_file(self):
+        main.save_conversation("alice-bob.txt", HISTORY, Cipher(9))
+        content = File.read_file("alice-bob.txt")
+        self.assertEqual(content, Cipher(9).encrypt(HISTORY))
+        self.assertFalse(content.split("\n")[0].isdigit())
+
+    def test_save_then_load_round_trip(self):
+        main.save_conversation("alice-bob.txt", HISTORY, Cipher(9))
+        history, shift = main.load_conversation("alice-bob.txt")
+        self.assertEqual(history, HISTORY)
+        self.assertEqual(shift, 9)
+
+    def test_new_conversation_loads_empty(self):
+        self.assertEqual(main.load_conversation("alice-bob.txt"), ("", None))  
 
 class TestHelpers(unittest.TestCase):
 
