@@ -39,10 +39,11 @@ class Cipher:
                         if w.lower() in words)
             if score > best_score:
                 best_shift, best_text, best_score = shift, text, score
-                if best_shift is None:
-                    raise ValueError("failed to crack: no shift produced in English words")
-                return best_shift, best_text
-            
+        if best_shift is None:
+            raise ValueError("failed to crack: no shift produced in English words")
+        return best_shift, best_text
+
+    @staticmethod
     def random_shift():
         """Pick a random shift from 1-25.
  
