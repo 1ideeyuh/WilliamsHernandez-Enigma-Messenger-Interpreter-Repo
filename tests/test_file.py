@@ -1,9 +1,13 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 import sys
+import tempfile
+import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import File
 from File import get_file_path, read_file, write_file
 
 
@@ -30,22 +34,42 @@ class DefaultFileExists(file_exists):
     def _check_path(self, path):
         return path.exists() and path.is_file()
 
+class TestFile(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.object(File, "UEMR_repo", tmp.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.checker = DefaultFileExists(tmp.name)
 
-checker = DefaultFileExists(get_file_path(""))
+    def test_missing_file_is_not_found(self):
+        self.assertFalse(self.checker("test1.txt"))
 
-print(get_file_path("test1"))
-print(checker("test1"))
+    def test_write_creates_the_file(self):
+        write_file("test2.txt", "Hello, this is charmaine!")
+        self.assertTrue(self.checker("test2.txt"))
 
-print("test 2: Write to file", get_file_path("test2"))
-write_file("test2", "Hello, this is charmaine!")
-print("written successfully", checker("test2"))
+    def test_read_returns_what_was_written(self):
+        write_file("test2.txt", "Hello, this is charmaine!")
+        self.assertEqual(read_file("test2.txt"), "Hello, this is charmaine!")
 
-print("test 3: check if file exists")
-print(checker("test3"))
+    def test_read_missing_file_raises(self):
+        with self.assertRaises(FileNotFoundError):
+            read_file("test3.txt")
 
-print("test 4: read from file")
-try:
-    content = read_file("test2")
-    print(f"Content of test2: {content}")
-except FileNotFoundError as e:
-    print(e)
+    def test_write_requires_txt_extension(self):
+        with self.assertRaises(ValueError):
+            write_file("test2", "hello")
+
+    def test_get_file_path_rejects_empty_name(self):
+        with self.assertRaises(ValueError):
+            get_file_path("")
+
+    def test_checker_rejects_none(self):
+        with self.assertRaises(ValueError):
+            self.checker(None)
+
+
+if __name__ == "__main__":
+    unittest.main()

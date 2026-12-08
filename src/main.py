@@ -1,12 +1,9 @@
-<<<<<<< HEAD
-import File
-import Git
-=======
 from fileinput import filename
 import os
->>>>>>> main-program
 import subprocess
 
+import File
+import Git
 from cipher import Cipher
 from user import User
 from validator import Validator
@@ -58,13 +55,7 @@ def ask_for_users():
 # reading and writing
 def load_conversation(filename):
     """Return (decrypted_history, shift_used). A new conversation gives ("", None)."""
-<<<<<<< HEAD
     if not File.file_exists(filename):
-        return "", None
-
-    content = File.read_file(filename)
-=======
-    if not File.file_exsists(filename):
         return "", None
     content = File.read_file(filename)
     if not content.strip():
@@ -72,7 +63,6 @@ def load_conversation(filename):
     shift, history = Cipher.crack(content, load_words())
     return history, shift
 
->>>>>>> main-program
     header, _, body = content.partition("\n")  # split at the FIRST newline
     try:
         cipher = Cipher(int(header))
@@ -96,14 +86,8 @@ def new_cipher(old_shift):
 
 
 def save_conversation(filename, history, cipher):
-<<<<<<< HEAD
-    """Write the shift on line 1 and the encrypted conversation after it."""
-    File.write_file(filename,f"{cipher.get_shift()}\n{cipher.encrypt(history)}")
-
-=======
     """Write encrypted conversation. Do not store the shift."""
     File.write_file(filename, cipher.encrypt(history))
->>>>>>> main-program
 
 
 # main
