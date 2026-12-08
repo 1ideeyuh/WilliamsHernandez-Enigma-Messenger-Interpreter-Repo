@@ -6,6 +6,7 @@ alone. Later versions can build on this.
 
 import random
 from message import Message
+import re
 
 
 class Cipher:
@@ -27,6 +28,21 @@ class Cipher:
         self._shift = shift % Cipher.ALPHABET_SIZE
  
     @staticmethod
+    def crack(ciphertext, words):
+        """Attempt to crack the ciphertext by trying all possible shifts and checking against a list of words."""
+        best_shift, best_text, best_score = None, "", 0
+        for shift in range(1, Cipher.ALPHABET_SIZE):
+            if shift == 13:
+                continue
+            text = Cipher(shift).decrypt(ciphertext)
+            score = sum(1 for w in re.findall(r"[A-Za-z]+", text)
+                        if w.lower() in words)
+            if score > best_score:
+                best_shift, best_text, best_score = shift, text, score
+                if best_shift is None:
+                    raise ValueError("failed to crack: no shift produced in English words")
+                return best_shift, best_text
+            
     def random_shift():
         """Pick a random shift from 1-25.
  

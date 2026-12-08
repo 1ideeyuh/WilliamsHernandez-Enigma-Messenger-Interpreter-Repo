@@ -18,6 +18,8 @@ import File
 import Git
 import main
 from cipher import Cipher
+
+TEST_WORDS = {"alice", "bob", "hello", "hi", "one", "two", "first", "ever"}
   
 
 def point_uemr_at(testcase, folder):
@@ -63,6 +65,9 @@ class TestHelpers(unittest.TestCase):
         self.folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
         point_uemr_at(self, self.folder)
+        patcher = patch.object(main, "load_words", return_value=TEST_WORDS)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_ask_for_users_returns_valid_names(self):
         with patch("builtins.input", side_effect=["alice", "bob"]):
@@ -83,18 +88,18 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(history, "alice: hi, 42!\n")
         self.assertEqual(shift, 7)
 
-    def test_saved_file_is_encrypted_and_has_shift_header(self):
+    def test_saved_file_is_encrypted_and_has_no_shift_header(self):
         main.save_conversation("alice-bob.txt", "alice: hello\n", Cipher(7))
-        with open(os.path.join(self.folder, "alice-bob.txt"), encoding="utf-8") as f:
-            content = f.read()
-        self.assertTrue(content.startswith("7\n"))
-        self.assertNotIn("hello", content)
+        content = File.read_file("alice-bob.txt")
+        self.assertEqual(content, Cipher(7).encrypt("alice: hello\n"))
+        self.assertFalse(content.split("\n")[0].isdigit())
 
-    def test_load_bad_header_rejected(self):
+    def test_load_gibberish_rejected(self):
         with open(os.path.join(self.folder, "alice-bob.txt"), "w") as f:
-            f.write("not a number\nsome text")
-        with self.assertRaises(ValueError):
-            main.load_conversation("alice-bob.txt")
+            f.write("zzzz qqqq")
+        with patch.object(main, "load_words", return_value={"hello", "how", "are", "you"}):
+            with self.assertRaises(ValueError):
+                main.load_conversation("alice-bob.txt")
 
     def test_add_message_appends_line(self):
         history = main.add_message("alice: hi\n", "bob", "alice", "hello")
@@ -116,6 +121,9 @@ class TestWholeProgram(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        patcher = patch.object(main, "load_words", return_value=TEST_WORDS)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def git(self, cwd, *args):
         subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
