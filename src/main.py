@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import File
 import Git
+=======
+from fileinput import filename
+import os
+>>>>>>> main-program
 import subprocess
 
 from cipher import Cipher
@@ -9,6 +14,12 @@ from validator import Validator
 # UEMR is cloned NEXT TO this repo, not inside it:
 UEMR_URL = "https://github.com/qtranokc/USAO-Enigma-Messenger-Repo.git"
 
+WORDS_FILE = os.path.join(os.path.dirname(__file__), "words.txt")
+
+def load_words():
+    with open(WORDS_FILE, encoding="utf-8") as f:
+        words = {line.strip().lower() for line in f if line.strip()}
+    return {w for w in words if len(w) > 1 or w in ("a", "i")}
 
 # git 
 
@@ -47,10 +58,21 @@ def ask_for_users():
 # reading and writing
 def load_conversation(filename):
     """Return (decrypted_history, shift_used). A new conversation gives ("", None)."""
+<<<<<<< HEAD
     if not File.file_exists(filename):
         return "", None
 
     content = File.read_file(filename)
+=======
+    if not File.file_exsists(filename):
+        return "", None
+    content = File.read_file(filename)
+    if not content.strip():
+        return "", None
+    shift, history = Cipher.crack(content, load_words())
+    return history, shift
+
+>>>>>>> main-program
     header, _, body = content.partition("\n")  # split at the FIRST newline
     try:
         cipher = Cipher(int(header))
@@ -74,9 +96,14 @@ def new_cipher(old_shift):
 
 
 def save_conversation(filename, history, cipher):
+<<<<<<< HEAD
     """Write the shift on line 1 and the encrypted conversation after it."""
     File.write_file(filename,f"{cipher.get_shift()}\n{cipher.encrypt(history)}")
 
+=======
+    """Write encrypted conversation. Do not store the shift."""
+    File.write_file(filename, cipher.encrypt(history))
+>>>>>>> main-program
 
 
 # main
