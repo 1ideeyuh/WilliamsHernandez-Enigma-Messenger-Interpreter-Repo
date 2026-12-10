@@ -19,12 +19,18 @@ class Cipher:
  
     def __init__(self, shift=None):
         if shift is None:
-            shift = Cipher.random_shift()
-        if not isinstance(shift, int) or isinstance(shift, bool):
-            raise ValueError("shift must be an integer")
+            shift = (Cipher.random_shift(),)
+        elif isinstance(shift, int) and not isinstance(shift, bool):
+            shift = (shift,)
+        elif isinstance(shift, (tuple, list)) and len(shift)> 0 and all(
+            isinstance(s, int) and not isinstance(s, bool) for s in shift
+        ):
+            shift =tuple(shift)
+        else:
+            raise ValueError("shift must be an integer or a tuple/list of integers")
         # Reducing mod 26 gives exactly the same result, because every
         # letter's shift is (position * shift) mod 26.
-        self._shift = shift % Cipher.ALPHABET_SIZE
+        self._shift = tuple(s% Cipher.ALPHABET_SIZE for s in shift)
  
     @staticmethod
     def random_shift():
@@ -46,7 +52,7 @@ class Cipher:
  
     def decrypt(self, text):
         """Undo encrypt()."""
-        return self._rotate(text, -self._shift)
+        return self._rotate(text, tuple(-s for s in self._shift))
  
     # working with Message objects
     def encrypt_message(self, message):
@@ -75,9 +81,15 @@ class Cipher:
     def _rotate(text, shift):
         if not isinstance(text, str):
             raise ValueError("text must be a string")
+        if isinstance(shift, int):
+            shift = (shift,)
  
         result = []
-        current_shift = shift
+        current_shift = list(shift)
+        k = len(shift)
+        idx = 0 
+
+
         for ch in text:
             if "a" <= ch <= "z":
                 start = ord("a")
@@ -86,7 +98,10 @@ class Cipher:
             else:
                 result.append(ch)  # not a letter: leave it, don't advance
                 continue
-            position = (ord(ch) - start + current_shift) % Cipher.ALPHABET_SIZE
+
+            slot = idx % k
+            position = (ord(ch) - start + current_shift[slot]) % Cipher.ALPHABET_SIZE
             result.append(chr(start + position))
-            current_shift += shift  # next letter gets one more shift
+            current_shift[slot] += shift[slot] 
+            idx +=1 # next letter gets one more shift
         return "".join(result)

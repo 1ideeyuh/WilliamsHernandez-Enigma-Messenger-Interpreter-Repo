@@ -27,9 +27,9 @@ def decipher_for_k(cipher, ciphertext, dict, k, timeout=None):
     for combo in itertools.product(range(26), repeat=k):
         if timeout is not None and (time.perf_counter() - start_time) > timeout:
             elapsed_time = time.perf_counter() - start_time
-            return best_shift, best_text, elapsed_time
+            return best_text, best_shift, elapsed_time, True
 
-        decrypted_text = cipher.decrypt(ciphertext, combo)
+        decrypted_text = cipher(combo).decrypt(ciphertext)
         words = re.findall(r'\b\w+\b', decrypted_text.lower())
         valid_words_count = sum(1 for word in words if word in dict)
 
@@ -39,4 +39,4 @@ def decipher_for_k(cipher, ciphertext, dict, k, timeout=None):
             best_text = decrypted_text
 
     elapsed_time = time.perf_counter() - start_time
-    return best_shift, best_text, elapsed_time
+    return best_text, best_shift, elapsed_time, False

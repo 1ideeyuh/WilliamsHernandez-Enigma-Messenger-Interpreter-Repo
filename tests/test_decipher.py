@@ -1,8 +1,13 @@
 import os
 import tempfile
 import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 from cipher import Cipher
 from decipher import decipher_for_k, load_conversation, load_dictionary
+
 
 
 class TestDecipher(unittest.TestCase):

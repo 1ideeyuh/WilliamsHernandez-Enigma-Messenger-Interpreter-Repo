@@ -1,9 +1,10 @@
 import os
 import subprocess
-
+import re
 from cipher import Cipher
 from user import User
 from validator import Validator
+from decipher import load_dictionary, decipher_for_k
 
 # UEMR is cloned NEXT TO this repo, not inside it:
 UEMR_FOLDER = os.path.abspath(
@@ -58,21 +59,45 @@ def ask_for_users():
 
 
 # reading and writing
-def load_conversation(filename, folder=UEMR_FOLDER):
-    """Return (decrypted_history, shift_used). A new conversation gives ("", None)."""
+
+def load_conversation(filename, folder="conversations", max_k=4, timeout_per_k=5):
+    """Load an encrypted conversation without a header and crack it across unknown k."""
     path = os.path.join(folder, filename)
     if not os.path.exists(path):
         return "", None
 
     with open(path, "r", encoding="utf-8") as file:
-        content = file.read()
+        ciphertext = file.read()
 
-    header, _, body = content.partition("\n")  # split at the FIRST newline
-    try:
-        cipher = Cipher(int(header))
-    except ValueError:
-        raise ValueError(f"{filename} does not start with a shift number")
-    return cipher.decrypt(body), cipher.get_shift()
+    if not ciphertext:
+        return "", None
+
+    dictionary = load_dictionary(os.path.join(os.path.dirname(__file__), "dict.txt"))
+    best_overall_text = ""
+    best_overall_keys = None
+    best_word_count = -1
+
+    for k in range(1, max_k + 1):
+        _, text, keys, _, timed_out = decipher_for_k(
+            Cipher, ciphertext, dictionary, k=k, timeout=timeout_per_k
+        )
+
+        words = re.findall(r"\b\w+\b", text.lower())
+        valid_words = sum(1 for w in words if w in dictionary)
+        
+
+        if valid_words > best_word_count:
+            best_word_count = valid_words
+            best_overall_text = text
+            best_overall_keys = keys
+
+        if timed_out or (words and valid_words == len(words)):
+            break
+
+    return best_overall_text, best_overall_keys
+
+
+
 
 
 def add_message(history, me, other, text):
@@ -92,6 +117,7 @@ def new_cipher(old_shift):
 def save_conversation(filename, history, cipher, folder=UEMR_FOLDER):
     """Write the shift on line 1 and the encrypted conversation after it."""
     path = os.path.join(folder, filename)
+    encrypted_body = cipher.encrypt(history)
     with open(path, "w", encoding="utf-8") as file:
         file.write(f"{cipher.get_shift()}\n{cipher.encrypt(history)}")
 
