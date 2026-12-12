@@ -14,10 +14,22 @@ A Python command-line messaging application that encrypts and decrypts conversat
 * `src/File.py` & `src/Git.py` — Handles file operations and repository integration.
 * `tests/` — Unit test suite (`pytest` / `unittest`) covering all core modules.
 
+## Results
+best k: 6
+At k = 6 the estimated average break time is about
+2,600 seconds.
+ 
+The k = 6 time is an ESTIMATE
+
 ## How It Works
 
 * Conversations are stored with a shift header followed by the encrypted message body.
 * When loading a conversation, `main.py` parses the header to initialize the `Cipher` shift and decrypts the body for display.
 * Each new message generates a fresh shift key before saving the updated conversation history.
 
+## Breaking messages
+file attempted: Juan.Stave.txt
 
+Result: Solved. 
+Time: A few seconds.
+K =  takes about 43 minutes to break on average by brute force, twice this is about 87 minutes. This attempt was fur under that limit. 
