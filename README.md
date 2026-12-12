@@ -28,7 +28,7 @@ The k = 6 time is an ESTIMATE
 * Each new message generates a fresh shift key before saving the updated conversation history.
 
 ## Breaking messages
-file attempted: Juan.Stave.txt
+file attempted: Juan.Steve.txt
 
 Result: Solved. 
 Time: A few seconds.
