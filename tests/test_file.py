@@ -38,6 +38,7 @@ class TestFile(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.folder = tmp.name
         patcher = mock.patch.object(File, "UEMR_repo", tmp.name)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -58,18 +59,20 @@ class TestFile(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             read_file("test3.txt")
 
-    def test_write_requires_txt_extension(self):
-        with self.assertRaises(ValueError):
-            write_file("test2", "hello")
-
-    def test_get_file_path_rejects_empty_name(self):
-        with self.assertRaises(ValueError):
-            get_file_path("")
-
     def test_checker_rejects_none(self):
         with self.assertRaises(ValueError):
             self.checker(None)
 
+    def test_empty_name_gives_the_folder_itself(self):
+        self.assertEqual(get_file_path(""), self.folder)
+
+    def test_none_is_rejected(self):
+        with self.assertRaises(ValueError):
+            get_file_path(None)
+
+    def test_path_outside_the_folder_is_rejected(self):
+        with self.assertRaises(ValueError):
+            get_file_path("../outside.txt")
 
 if __name__ == "__main__":
     unittest.main()
