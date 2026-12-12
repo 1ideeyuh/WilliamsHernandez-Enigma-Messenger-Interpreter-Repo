@@ -7,6 +7,7 @@ import Git
 from cipher import Cipher
 from user import User
 from validator import Validator
+from decipher import load_dictionary, decipher_for_k
 
 # UEMR is cloned NEXT TO this repo, not inside it:
 UEMR_URL = "https://github.com/qtranokc/USAO-Enigma-Messenger-Repo.git"
@@ -63,12 +64,6 @@ def load_conversation(filename):
     shift, history = Cipher.crack(content, load_words())
     return history, shift
 
-    header, _, body = content.partition("\n")  # split at the FIRST newline
-    try:
-        cipher = Cipher(int(header))
-    except ValueError:
-        raise ValueError(f"{filename} does not start with a shift number")
-    return cipher.decrypt(body), cipher.get_shift()
 
 
 def add_message(history, me, other, text):
