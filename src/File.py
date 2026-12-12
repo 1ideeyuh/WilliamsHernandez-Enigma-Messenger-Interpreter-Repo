@@ -1,7 +1,7 @@
 import os
 
+UEMR_repo = os.path.abspath(os.path.join(os.path.dirname(__file__),"..", "..", "USAO-Enigma-Messenger-Repo"))
 
-UEMR_repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def get_file_path(filename):

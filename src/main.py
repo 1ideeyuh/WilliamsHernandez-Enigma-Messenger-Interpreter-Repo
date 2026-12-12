@@ -1,48 +1,43 @@
+from fileinput import filename
 import os
 import subprocess
-import re
+
+import File
+import Git
 from cipher import Cipher
 from user import User
 from validator import Validator
 from decipher import load_dictionary, decipher_for_k
 
 # UEMR is cloned NEXT TO this repo, not inside it:
-UEMR_FOLDER = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "USAO-Enigma-Messenger-Repo")
-)
+UEMR_URL = "https://github.com/qtranokc/USAO-Enigma-Messenger-Repo.git"
 
+WORDS_FILE = os.path.join(os.path.dirname(__file__), "words.txt")
 
-# git helpers
-def run_git(*args, folder=UEMR_FOLDER):
-    """Run a git command inside `folder`. Raises CalledProcessError if it fails."""
-    subprocess.run(["git", *args], cwd=folder, check=True)
+def load_words():
+    with open(WORDS_FILE, encoding="utf-8") as f:
+        words = {line.strip().lower() for line in f if line.strip()}
+    return {w for w in words if len(w) > 1 or w in ("a", "i")}
 
+# git 
 
-def has_commits(folder=UEMR_FOLDER):
-    """True if the repo in `folder` has at least one commit."""
+def has_commits():
+    """True if the UEMR clone has at least one commit."""
     result = subprocess.run(
-        ["git", "rev-parse", "--verify", "HEAD"],
-        cwd=folder,
+        ["git", "-C", File.UEMR_repo, "rev-parse", "--verify", "HEAD"],
         capture_output=True,
     )
     return result.returncode == 0
 
 
-def pull_repo(folder=UEMR_FOLDER):
+def pull_repo(repo_url=UEMR_URL):
     """Download the newest messages. An empty shared repo is not an error."""
     try:
-        run_git("pull", folder=folder)
-    except subprocess.CalledProcessError:
-        if has_commits(folder):
-            raise  # a real problem (no internet, conflict, ...)
-        print("Nothing to pull yet (the shared repo may still be empty).")
-
-
-def push_repo(filename, folder=UEMR_FOLDER):
-    """Save the updated message file to GitHub."""
-    run_git("add", filename, folder=folder)
-    run_git("commit", "-m", f"New message in {filename}", folder=folder)
-    run_git("push", "-u", "origin", "HEAD", folder=folder)
+        Git.pull_uemr(repo_url)
+    except RuntimeError:
+        if has_commits():
+            raise # a real problem, not just an empty repo
+        print("Nothing to pull yet. The shared repo might be empty.")
 
 
 # asking the user
@@ -59,44 +54,15 @@ def ask_for_users():
 
 
 # reading and writing
-
-def load_conversation(filename, folder="conversations", max_k=4, timeout_per_k=5):
-    """Load an encrypted conversation without a header and crack it across unknown k."""
-    path = os.path.join(folder, filename)
-    if not os.path.exists(path):
+def load_conversation(filename):
+    """Return (decrypted_history, shift_used). A new conversation gives ("", None)."""
+    if not File.file_exists(filename):
         return "", None
-
-    with open(path, "r", encoding="utf-8") as file:
-        ciphertext = file.read()
-
-    if not ciphertext:
+    content = File.read_file(filename)
+    if not content.strip():
         return "", None
-
-    dictionary = load_dictionary(os.path.join(os.path.dirname(__file__), "dict.txt"))
-    best_overall_text = ""
-    best_overall_keys = None
-    best_word_count = -1
-
-    for k in range(1, max_k + 1):
-        _, text, keys, _, timed_out = decipher_for_k(
-            Cipher, ciphertext, dictionary, k=k, timeout=timeout_per_k
-        )
-
-        words = re.findall(r"\b\w+\b", text.lower())
-        valid_words = sum(1 for w in words if w in dictionary)
-        
-
-        if valid_words > best_word_count:
-            best_word_count = valid_words
-            best_overall_text = text
-            best_overall_keys = keys
-
-        if timed_out or (words and valid_words == len(words)):
-            break
-
-    return best_overall_text, best_overall_keys
-
-
+    shift, history = Cipher.crack(content, load_words())
+    return history, shift
 
 
 
@@ -114,19 +80,16 @@ def new_cipher(old_shift):
     return cipher
 
 
-def save_conversation(filename, history, cipher, folder=UEMR_FOLDER):
-    """Write the shift on line 1 and the encrypted conversation after it."""
-    path = os.path.join(folder, filename)
-    encrypted_body = cipher.encrypt(history)
-    with open(path, "w", encoding="utf-8") as file:
-        file.write(f"{cipher.get_shift()}\n{cipher.encrypt(history)}")
+def save_conversation(filename, history, cipher):
+    """Write encrypted conversation. Do not store the shift."""
+    File.write_file(filename, cipher.encrypt(history))
 
 
 # main
-def main(folder=UEMR_FOLDER):
+def main(repo_url=UEMR_URL):
     try:
-        pull_repo(folder)
-    except subprocess.CalledProcessError:
+        pull_repo(repo_url)
+    except RuntimeError:
         print("Could not pull the shared repo. Check your internet and try again.")
         return
 
@@ -134,7 +97,7 @@ def main(folder=UEMR_FOLDER):
     filename = Validator.filename(me, other)
 
     try:
-        history, old_shift = load_conversation(filename, folder)
+        history, old_shift = load_conversation(filename)
     except ValueError as error:
         print(error)
         return
@@ -151,11 +114,11 @@ def main(folder=UEMR_FOLDER):
         print(f"Message not sent: {error}")
         return
 
-    save_conversation(filename, history, new_cipher(old_shift), folder)
+    save_conversation(filename, history, new_cipher(old_shift))
 
     try:
-        push_repo(filename, folder)
-    except subprocess.CalledProcessError:
+        Git.push_uemr(repo_url)
+    except RuntimeError:
         print("Your message was saved on this computer but could not be pushed.")
         return
     print("Message sent!")
